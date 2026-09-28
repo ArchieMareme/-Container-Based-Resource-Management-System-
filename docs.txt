@@ -1,0 +1,20 @@
+API Reference Summary
+
+Monitoring Service(Archie)
+| Protocol | Endpoint            | Description                                 | Query Parameters                 |
+| ----- -- | ------------------- | --------------------------------------------| -------------------------------- |
+| **GET**  | `/health`           | Service and infrastructure health check     | None                             |
+| **GET**  | `/metrics/cpu`      | Container CPU utilization metrics           | `pod_name` *(optional)*          |
+| **GET**  | `/metrics/memory`   | Container memory limits and OOM alert flags | None                             |
+| **WS**   |`/ws/metrics/stream` | Persistent WebSocket streaming telemetry    | `interval_ms` *(default: 1000)*  |
+
+
+Orchestration Service(Chakalisa)
+| Protocol | Endpoint            | Description                                 | Query Parameters        |
+| -------- | ------------------- | --------------------------------------------| ----------------------- |
+
+
+Resource Management Service(Zilwa)
+| Protocol | Endpoint            | Description                                 | Query Parameters        |
+| -------- | ------------------- | --------------------------------------------| ----------------------- |
+

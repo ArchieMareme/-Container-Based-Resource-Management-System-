@@ -1,0 +1,56 @@
+MONITORING SERVICE API'S(ARCHIE)
+| Protocol | API Endpoint        | Service Action                                  |
+| ------- | -------------------- |------------------------------------------------ |
+| **GET** | `/health`            | Check backend service health status             |
+| **GET** | `/metrics/cpu`       | Fetch container CPU utilization metrics         |
+| **GET** | `/metrics/memory`    | Fetch container memory utilization & OOM alerts |
+| **WS**  | `/ws/metrics/stream` | Open real-time telemetry streaming pipe         |
+
+---
+
+### Terminal Commands to Copy & Paste
+**1. Service Health Check Endpoint**
+
+```bash
+curl http://localhost:3000/health
+
+```
+**2. CPU Telemetry Endpoint**
+
+```bash
+curl "http://localhost:3000/metrics/cpu?pod_name=worker-service-7f98b"
+
+```
+
+**3. Memory Telemetry Endpoint**
+
+```bash
+curl http://localhost:3000/metrics/memory
+
+```
+**4. Real-Time WebSocket Telemetry Stream**
+
+```bash
+npx wscat -c "ws://localhost:3000/ws/metrics/stream?interval_ms=1000"
+
+```
+
+
+RESOURCE MANAGEMENT SERVICE API'S(CHAKALISA)
+| Protocol | API Endpoint        | Service Action                                  |
+| ------- | -------------------- |------------------------------------------------ |
+
+
+---
+
+### Terminal Commands to Copy & Paste
+
+
+ORCHESTRATION SERVICE API'S(ZILWA)
+| Protocol | API Endpoint        | Service Action                                  |
+| ------- | -------------------- |------------------------------------------------ |
+
+
+---
+
+### Terminal Commands to Copy & Paste

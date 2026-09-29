@@ -15,8 +15,8 @@ CSI604_Project/                  # Project Root Directory
 │       │   │   │   └── metrics.js   # GET /metrics/cpu, GET /metrics/memory, GET /health
 │       │   │   └── websocket/
 │       │   │       └── stream.js    # WS /ws/metrics/stream Handler
-│       │   ├── orchestration_service/
-│       │   └── resource_management_service/
+│       │   ├── orchestration_service/ #Still to added upon
+│       │   └── resource_management_service/ #still to be added upon
 │       └── server.js            # Main Server Entrypoint & WebSocket Upgrade Attachment
 │
 └── frontend/                    # UI Application Workspace

@@ -36,9 +36,15 @@ npx wscat -c "ws://localhost:3000/ws/metrics/stream?interval_ms=1000"
 ```
 
 
-RESOURCE MANAGEMENT SERVICE API'S(CHAKALISA)
-| Protocol | API Endpoint        | Service Action                                  |
-| ------- | -------------------- |------------------------------------------------ |
+
+Orchestration Service(CHAKALISA)
+| Protocol | Endpoint(YET TO BE DEFINED)         | Description                                       | Query Parameters                 |
+| ----- -- | ------------------------------------| --------------------------------------------------| -------------------------------- |
+| **GET**  | `/health`                           | Service and infrastructure health check           |                                  |
+| **POST** | `/containers`                       |Provision and start a new container instance       |                                  |
+| **DELETE*| `/containers/{containerId}`         | Stop and destroy a container, releasing resources |                                  |
+| **POST** |`/containers/{containerId}/restart`  | Trigger an immediate container restart            |                                  |                            
+| **PATCH**|`/containers/{containerId}/resources`| Apply runtime CPU/memory adjustments              |                                  |
 
 
 ---
@@ -46,9 +52,25 @@ RESOURCE MANAGEMENT SERVICE API'S(CHAKALISA)
 ### Terminal Commands to Copy & Paste
 
 
-ORCHESTRATION SERVICE API'S(ZILWA)
-| Protocol | API Endpoint        | Service Action                                  |
-| ------- | -------------------- |------------------------------------------------ |
+
+
+
+Resource Management Service(ZILWA)
+| Protocol | Endpoint(YET TO BE DEFINED)         | Description                                           | Query Parameters                                    |
+| -------- | ------------------------------------| ------------------------------------------------------| ----------------------------------------------------|
+| **GET**  | `/host/capacity`                    |Fetch current node capacity (CPU/memory)               |                                                     |
+| **POST** | `/policies/validate`                |Dry-run validation of limits against host capacity     |                                                     |
+| **GET**  | `/policies`                         | List all container resource policies                  |page, pageSize, autoAdjust                           |
+| **GET**  | `/policies/conatinerID`             | Fetch resource policy for a specific container        |                                                     |
+| **POST** |`/policies`                          | Record initial policy during container creation       |                                                     |                            
+| **DELETE*|`/containers/{containerId}/resources`| Delete resource policy and release capacity           |                                                     |
+| **PUT**  | /policies/{containerId}/limits      | Manually update CPU/memory limits                     |                                                     |
+| **PUT**  | /policies/{containerId}/thresholds  |Update warning threshold percentages                   |                                                     |
+| **POST** | `/evaluations                       | Submit threshold breach flag for decision evaluation  |                                                     |
+| **GET**  |`/decisions`                         | Fetch audit log of resource adjustment decisions      |                                                     |                            
+| **PATCH**|`/decisions/{decisionId}`            | Report enforcement outcome from Orchestration Service |                                                     |
+| **GET**  |`/alerts`                            | List threshold breach warnings and critical alerts    | acknowledged, severity, containerId, page, pageSize |  
+
 
 
 ---

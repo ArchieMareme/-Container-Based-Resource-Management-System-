@@ -3,7 +3,7 @@ Here is the complete, unified **`README.md`** file containing all setup instruct
 ```markdown
 # 🚀 System Monitoring Backend Microservice
 
-This repository contains the backend workspace for the **CSI604 System Monitoring Service**. The application is built using **Node.js**, **Express**, and **WebSockets (`ws`)** to deliver REST metrics endpoints and low-latency, real-time telemetry streaming for containerized environments.
+This repository contains the backend workspace for the **CSI604 Conatainer Based Resource Management System**. The application is built using **Node.js**, **Express**, and **WebSockets (`ws`)** to deliver REST metrics endpoints and low-latency, real-time telemetry streaming for containerized environments.
 
 
 ## 📋 Prerequisites

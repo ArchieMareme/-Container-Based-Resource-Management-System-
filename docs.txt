@@ -9,7 +9,11 @@ Monitoring Service(Archie)
 | **WS**   |`/ws/metrics/stream` | Persistent WebSocket streaming telemetry    | `interval_ms` *(default: 1000)*  |
 
 
+<<<<<<< HEAD
 Orchestration Service(Zilwa)
+=======
+Orchestration Service(ZILWA)
+>>>>>>> 8e83e9b067088ed3d2e69b99f970af9d89f82e7a
 | Protocol | Endpoint(YET TO BE DEFINED)         | Description                                       | Query Parameters                 |
 | ----- -- | ------------------------------------| --------------------------------------------------| -------------------------------- |
 | **GET**  | `/health`                           | Service and infrastructure health check           |                                  |
@@ -19,6 +23,7 @@ Orchestration Service(Zilwa)
 | **PATCH**|`/containers/{containerId}/resources`| Apply runtime CPU/memory adjustments              |                                  |
 
 Resource Management Service(Chakalisa)
+Resource Management Service(CHUCKS)
 | Protocol | Endpoint(YET TO BE DEFINED)         | Description                                           | Query Parameters                                    |
 | -------- | ------------------------------------| ------------------------------------------------------| ----------------------------------------------------|
 | **GET**  | `/host/capacity`                    |Fetch current node capacity (CPU/memory)               |                                                     |

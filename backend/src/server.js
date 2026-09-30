@@ -88,17 +88,35 @@ app.get('/health', async (req, res) => {
 // ------------------------------------------------------------------------------
 // 4. Service Router Mounts
 // ------------------------------------------------------------------------------
+
+// ==============================================================================
+//  MONITORING SERVICE ROUTES (ARCHIE)!!!!!!!!!!!!!
+// ==============================================================================
 // Mount Monitoring Service REST API endpoints (/metrics/cpu, /metrics/memory, etc.)
 app.use('/', monitoringRoutes);
 
-// TODO (Teammates): Mount Orchestration and Resource Management routes here as they are developed
-// app.use('/orchestration', orchestrationRoutes);
-// app.use('/resource-management', resourceManagementRoutes);
+// ==============================================================================
+// ORCHESTRATION SERVICE ROUTES (ZILWA)!!!!!!!!!!
+// ==============================================================================
+
+
+// ==============================================================================
+// ORESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)!!!!!!!!!
+// ==============================================================================
+
+
+
+
+
+
+
+
 
 // ------------------------------------------------------------------------------
 // 5. Server Initialization & Engine Bindings
 // ------------------------------------------------------------------------------
 const server = http.createServer(app);
+
 
 // Attach the Monitoring Service WebSocket streaming engine
 setupWebSocket(server);

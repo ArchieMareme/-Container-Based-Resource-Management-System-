@@ -34,7 +34,7 @@ app.use(express.json());
 // Request logger for debugging incoming REST calls
 // Fix 2: Standard template string syntax for logger variables
 app.use((req, res, next) => {
-  console.log(`[REST] \({req.method}\){req.url}`);
+  console.log(`[REST] (${req.method}) ${req.url}`);
   next();
 });
 

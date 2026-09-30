@@ -10,16 +10,18 @@ Monitoring Service(Archie)
 
 
 Orchestration Service(Zilwa)
-| Protocol | Endpoint(YET TO BE DEFINED)         | Description                                       | Query Parameters                 |
-| ----- -- | ------------------------------------| --------------------------------------------------| -------------------------------- |
-| **GET**  | `/health`                           | Service and infrastructure health check           |                                  |
-| **POST** | `/containers`                       |Provision and start a new container instance       |                                  |
-| **DELETE*| `/containers/{containerId}`         | Stop and destroy a container, releasing resources |                                  |
-| **POST** |`/containers/{containerId}/restart`  | Trigger an immediate container restart            |                                  |                            
-| **PATCH**|`/containers/{containerId}/resources`| Apply runtime CPU/memory adjustments              |                                  |
+Orchestration Service(ZILWA)
+| Protocol | Endpoint                            | Description                                       | Query Parameters                 |
+| -------- | ------------------------------------| --------------------------------------------------| -------------------------------- |
+| **GET**  | `/health`                           | Service and infrastructure health check           | None                             |
+| **POST** | `/containers`                       | Provision and start a new container instance      | None                             |
+| **DELETE**| `/containers/{containerId}`        | Stop and destroy a container, releasing resources | None                             |
+| **POST** | `/containers/{containerId}/restart` | Trigger an immediate container restart            | None                             |                            
+| **PATCH**| `/containers/{containerId}/resources`| Apply runtime CPU/memory adjustments             | None                             |
 
 Resource Management Service(Chakalisa)
 Resource Management Service(CHUCKS)
+Resource Management Service(chucks)
 | Protocol | Endpoint(YET TO BE DEFINED)         | Description                                           | Query Parameters                                    |
 | -------- | ------------------------------------| ------------------------------------------------------| ----------------------------------------------------|
 | **GET**  | `/host/capacity`                    |Fetch current node capacity (CPU/memory)               |                                                     |

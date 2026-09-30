@@ -36,6 +36,10 @@ const port = process.env.PORT || 3000;
 const prometheusUrl = process.env.PROMETHEUS_URL || 'http://localhost:9090';
 const prometheusClient = new PrometheusClient(prometheusUrl);
 
+//initialise cAdvisor URL for health checks
+const cadvisorUrl = process.env.CADVISOR_URL || 'http://localhost:8080';
+
+
 // Body parsing middleware
 app.use(express.json());
 
@@ -55,7 +59,6 @@ app.use((req, res, next) => {
 app.get('/health', async (req, res) => {
   try {
     const isPrometheusUp = await prometheusClient.checkHealth();
-
     if (isPrometheusUp) {
       return res.status(200).json({
         status: 'UP',
@@ -74,7 +77,7 @@ app.get('/health', async (req, res) => {
       services: {
         server: 'HEALTHY',
         prometheus: 'UNREACHABLE',
-        cadvisor: 'UNKNOWN'
+        cadvisor: 'UNREACHABLE'
       }
     });
   } catch (error) {
@@ -96,12 +99,12 @@ app.get('/health', async (req, res) => {
 app.use('/', monitoringRoutes);
 
 // ==============================================================================
-// ORCHESTRATION SERVICE ROUTES (ZILWA)!!!!!!!!!!
+// ORCHESTRATION SERVICE ROUTES (ZILWA)!!!!!!!!!!!!
 // ==============================================================================
 
 
 // ==============================================================================
-// ORESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)!!!!!!!!!
+// RESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)!!!!!!!!!!
 // ==============================================================================
 
 
@@ -126,9 +129,10 @@ server.listen(port, () => {
   console.log('===================================================');
   console.log(`🚀 System Server running on port ${port}`);
   console.log(`📡 Prometheus Target URL: ${prometheusUrl}`);
+  console.log(`📡 cAdvisor Target URL: ${cadvisorUrl}`);
   console.log(`📡 REST API Health Check: http://localhost:${port}/health`);
   console.log(`📊 REST CPU Metrics:     http://localhost:${port}/metrics/cpu`);
   console.log(`🧠 REST Memory Metrics:  http://localhost:${port}/metrics/memory`);
-  console.log(`⚡ WebSocket Stream:     ws://localhost:${port}/ws/metrics/stream`);
+  console.log(`⚡ WebSocket Stream:      ws://localhost:${port}/ws/metrics/stream`);
   console.log('===================================================');
 });

@@ -1,6 +1,6 @@
 const express = require('express');
 const store = require('../store');
-const { getContainerUsage, getPeakUsage } = require('../metricsClient');
+const metrics = require('../metricsClient');
 
 const router = express.Router();
 
@@ -121,7 +121,7 @@ router.put('/quota', (req, res) => {
 // ----------------------------------------------- Usage vs allocation (live)
 router.get('/usage', async (req, res) => {
   try {
-    const containers = await getContainerUsage();
+    const containers = await metrics.getContainerUsage();
     const byName = new Map(containers.map((c) => [c.name, c]));
 
     const managed = [...store.allocations.values()].map((a) => {
@@ -158,7 +158,7 @@ router.get('/recommendations', async (req, res) => {
   try {
     const recommendations = await Promise.all(
       [...store.allocations.values()].map(async (a) => {
-        const peak = await getPeakUsage(a.pod_name);
+        const peak = await metrics.getPeakUsage(a.pod_name);
         if (peak.peak_cpu_millicores === null && peak.peak_memory_mb === null) {
           return { pod_name: a.pod_name, status: 'no_data' };
         }

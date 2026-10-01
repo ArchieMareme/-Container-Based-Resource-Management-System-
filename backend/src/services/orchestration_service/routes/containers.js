@@ -6,38 +6,36 @@
  * Author: Zilwa
  * Description:
  *   Provides HTTP REST endpoints to provision, manage, and destroy containers.
- *   Uses a mock in-memory store for demonstration purposes.
+ *   Uses Docker Engine API for container orchestration.
  * ==============================================================================
- * 
  */
-
 
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const Docker = require('dockerode');
 
-// In-memory store for containers
-const containers = new Map();
+// Initialize Docker Client (Defaults to Unix socket or Windows named pipe)
+const docker = new Docker();
 
 // Helper to format responses consistently
 const sendSuccess = (res, status, data) => res.status(status).json(data);
 const sendError = (res, status, message) => res.status(status).json({ error: message });
 
 /**
- * GET /health
+ * GET /containers/health
  * Service and infrastructure health check
  */
-router.get('/containers/health', (req, res) => {
+router.get('/containers/health', async (req, res) => {
   try {
-    if (!containers) {
-      throw new Error('In-memory store is unreachable');
-    }
+    // Check if the Docker daemon is accessible
+    await docker.ping();
 
     sendSuccess(res, 200, {
       message: 'Health check passed',
       status: 'UP',
       service: 'orchestration_service',
-      store: 'in_memory_mock',
+      store: 'docker_engine',
       timestamp: new Date().toISOString()
     });
   } catch (error) {
@@ -46,7 +44,7 @@ router.get('/containers/health', (req, res) => {
       message: 'Health check failed',
       status: 'DOWN',
       service: 'orchestration_service',
-      error: error.message,
+      error: 'Docker engine is unreachable: ' + error.message,
       timestamp: new Date().toISOString()
     });
   }
@@ -56,118 +54,157 @@ router.get('/containers/health', (req, res) => {
  * POST /containers
  * Provision and start a new container instance
  */
-router.post('/containers', (req, res) => {
+router.post('/containers/container', async (req, res) => {
   const { name, image, cpu_limit, memory_limit_bytes, environment } = req.body;
 
   if (!name || !image) {
     return sendError(res, 400, 'Missing required fields: name, image');
   }
 
-  // Generate a random 10-character hex container ID
-  const containerId = crypto.randomBytes(5).toString('hex');
-  const newContainer = {
-    container_id: containerId,
-    name,
-    image,
-    status: 'RUNNING',
-    cpu_limit: cpu_limit || 1.0,
-    memory_limit_bytes: memory_limit_bytes || 536870912, // 512 MB default
-    environment: environment || {},
-    created_at: new Date().toISOString()
-  };
+  try {
+    // Convert environment object to array of "KEY=VALUE" strings
+    const Env = environment 
+      ? Object.entries(environment).map(([k, v]) => `${k}=${v}`) 
+      : [];
 
-  containers.set(containerId, newContainer);
+    const HostConfig = {};
+    if (memory_limit_bytes) {
+      HostConfig.Memory = memory_limit_bytes;
+    }
+    if (cpu_limit) {
+      // Docker expects NanoCPUs (1 CPU = 10^9 NanoCPUs)
+      HostConfig.NanoCPUs = Math.floor(cpu_limit * 1e9);
+    }
 
-  sendSuccess(res, 201, {
-    message: 'Container provisioned and started successfully',
-    container: newContainer
-  });
+    // Pull the image first if it doesn't exist locally
+    // Note: if it's already pulled, docker.pull still tries to update. 
+    // We'll skip manual pulling for speed, so images must be pulled locally or standard docker behavior applies.
+
+    const container = await docker.createContainer({
+      Image: image,
+      name: name,
+      Env,
+      HostConfig
+    });
+
+    await container.start();
+    const containerInfo = await container.inspect();
+
+    sendSuccess(res, 201, {
+      message: 'Container provisioned and started successfully',
+      container: {
+        container_id: containerInfo.Id,
+        name: name,
+        image: image,
+        status: containerInfo.State.Status,
+        created_at: containerInfo.Created
+      }
+    });
+  } catch (error) {
+    sendError(res, 500, 'Failed to provision container: ' + error.message);
+  }
 });
 
 /**
  * DELETE /containers/:containerId
  * Stop and destroy a container, releasing resources
  */
-router.delete('/containers/:containerId', (req, res) => {
+router.delete('/containers/:containerId', async (req, res) => {
   const { containerId } = req.params;
 
-  if (!containers.has(containerId)) {
-    return sendError(res, 404, `Container not found: ${containerId}`);
-  }
-
-  const container = containers.get(containerId);
-  containers.delete(containerId);
-
-  sendSuccess(res, 200, {
-    message: 'Container stopped and removed successfully',
-    container_id: containerId,
-    resources_released: {
-      cpu_freed: container.cpu_limit,
-      memory_freed_bytes: container.memory_limit_bytes
+  try {
+    const container = docker.getContainer(containerId);
+    
+    // Check if it exists before trying to stop
+    const info = await container.inspect();
+    
+    // Stop the container if it's running
+    if (info.State.Running) {
+      await container.stop();
     }
-  });
+    
+    // Remove the container
+    await container.remove();
+
+    sendSuccess(res, 200, {
+      message: 'Container stopped and removed successfully',
+      container_id: containerId
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return sendError(res, 404, `Container not found: ${containerId}`);
+    }
+    sendError(res, 500, 'Failed to destroy container: ' + error.message);
+  }
 });
 
 /**
  * POST /containers/:containerId/restart
  * Trigger an immediate container restart
  */
-router.post('/containers/:containerId/restart', (req, res) => {
+router.post('/containers/:containerId/restart', async (req, res) => {
   const { containerId } = req.params;
 
-  if (!containers.has(containerId)) {
-    return sendError(res, 404, `Container not found: ${containerId}`);
+  try {
+    const container = docker.getContainer(containerId);
+    
+    // Will throw 404 if not found
+    await container.inspect();
+
+    await container.restart();
+    
+    // Get updated info
+    const updatedInfo = await container.inspect();
+
+    sendSuccess(res, 200, {
+      message: 'Container restarted successfully',
+      container_id: containerId,
+      status: updatedInfo.State.Status,
+      restarted_at: updatedInfo.State.StartedAt
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return sendError(res, 404, `Container not found: ${containerId}`);
+    }
+    sendError(res, 500, 'Failed to restart container: ' + error.message);
   }
-
-  const container = containers.get(containerId);
-  container.status = 'RUNNING'; // Simulated restart
-  container.restarted_at = new Date().toISOString();
-
-  containers.set(containerId, container);
-
-  sendSuccess(res, 200, {
-    message: 'Container restarted successfully',
-    container_id: containerId,
-    status: container.status,
-    restarted_at: container.restarted_at
-  });
 });
 
 /**
  * PATCH /containers/:containerId/resources
  * Apply runtime CPU/memory adjustments
  */
-router.patch('/containers/:containerId/resources', (req, res) => {
+router.patch('/containers/:containerId/resources', async (req, res) => {
   const { containerId } = req.params;
   const { cpu_limit, memory_limit_bytes } = req.body;
 
-  if (!containers.has(containerId)) {
-    return sendError(res, 404, `Container not found: ${containerId}`);
+  try {
+    const container = docker.getContainer(containerId);
+    await container.inspect(); // ensure it exists
+
+    const updateConfig = {};
+    if (memory_limit_bytes !== undefined) {
+      updateConfig.Memory = memory_limit_bytes;
+    }
+    if (cpu_limit !== undefined) {
+      updateConfig.NanoCPUs = Math.floor(cpu_limit * 1e9);
+    }
+
+    if (Object.keys(updateConfig).length > 0) {
+      await container.update(updateConfig);
+    }
+
+    sendSuccess(res, 200, {
+      message: 'Container resources updated successfully',
+      container_id: containerId,
+      updated_at: new Date().toISOString()
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return sendError(res, 404, `Container not found: ${containerId}`);
+    }
+    sendError(res, 500, 'Failed to update resources: ' + error.message);
   }
-
-  const container = containers.get(containerId);
-  const previousResources = {
-    cpu_limit: container.cpu_limit,
-    memory_limit_bytes: container.memory_limit_bytes
-  };
-
-  if (cpu_limit !== undefined) container.cpu_limit = cpu_limit;
-  if (memory_limit_bytes !== undefined) container.memory_limit_bytes = memory_limit_bytes;
-  container.updated_at = new Date().toISOString();
-
-  containers.set(containerId, container);
-
-  sendSuccess(res, 200, {
-    message: 'Container resources updated successfully',
-    container_id: containerId,
-    previous_resources: previousResources,
-    updated_resources: {
-      cpu_limit: container.cpu_limit,
-      memory_limit_bytes: container.memory_limit_bytes
-    },
-    updated_at: container.updated_at
-  });
 });
-
 
 module.exports = router;

@@ -40,14 +40,33 @@ npx wscat -c "ws://localhost:3000/ws/metrics/stream?interval_ms=1000"
 Orchestration Service(ZILWA)
 | Protocol | Endpoint                            | Description                                       | Query Parameters                 |
 | -------- | ------------------------------------| --------------------------------------------------| -------------------------------- |
-| **GET**  | `/health`                           | Service and infrastructure health check           | None                             |
+| **GET**  | `/containers/health`                           | Service and infrastructure health check           | None                             |
 | **POST** | `/containers`                       | Provision and start a new container instance      | None                             |
-| **DELETE**| `/containers/{containerId}`        | Stop and destroy a container, releasing resources | None                             |
-| **POST** | `/containers/{containerId}/restart` | Trigger an immediate container restart            | None                             |                            
-| **PATCH**| `/containers/{containerId}/resources`| Apply runtime CPU/memory adjustments             | None                             |
+| **DELETE**| `/containers/:containerId`        | Stop and destroy a container, releasing resources | None                             |
+| **POST** | `/containers/:containerId/restart` | Trigger an immediate container restart            | None                             |                            
+| **PATCH**| `/containers/:containerId/resources`| Apply runtime CPU/memory adjustments             | None                             |
 
+📡 Endpoints & Features
+GET /containers/health
+What it does: Pings the Docker daemon (docker.ping()).
+Why it's cool: It doesn't just check if the Node.js server is running; it actively verifies that the backend can talk to Docker. If Docker is down, it correctly returns a 503 Service Unavailable.
 
----
+POST /containers (Provisioning)
+What it does: Creates and starts a brand new container.
+Details: It accepts parameters like image, name, environment variables, and importantly for your project: cpu_limit and memory_limit_bytes.
+Resource Mapping: Zilwa added a nice conversion where cpu_limit is mathematically mapped to Docker's NanoCPUs format (Math.floor(cpu_limit * 1e9)), which throttles exactly how much CPU the container is allowed to use.
+
+DELETE /containers/:containerId (Destruction)
+What it does: Safely kills and removes a container.
+Details: It is written defensively. It first inspects the container to check if it's running. If it is, it stops it cleanly before permanently removing it.
+
+POST /containers/:containerId/restart
+What it does: Triggers a reboot of a specific container and returns the newly generated StartedAt timestamp.
+
+PATCH /containers/:containerId/resources (Dynamic Tuning)
+What it does: Applies runtime adjustments to CPU and Memory limits.
+Why it's cool: This is the most impressive part of the file for a "Resource Management System." Instead of having to destroy and recreate a container to change its RAM or CPU allocation, this endpoint uses container.update(updateConfig) to throttle or expand the resources of a container while it is still running!
+---------------------------------------------------------------------------------------------------------------------------------------------------
 
 ### Terminal Commands to Copy & Paste
 
@@ -70,7 +89,6 @@ Resource Management Service(ZILWA)
 | **GET**  |`/decisions`                         | Fetch audit log of resource adjustment decisions      |                                                     |                            
 | **PATCH**|`/decisions/{decisionId}`            | Report enforcement outcome from Orchestration Service |                                                     |
 | **GET**  |`/alerts`                            | List threshold breach warnings and critical alerts    | acknowledged, severity, containerId, page, pageSize |  
-
 
 
 ---

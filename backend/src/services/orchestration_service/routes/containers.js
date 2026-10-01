@@ -58,7 +58,7 @@ router.get('/containers/health', (req, res) => {
  */
 router.post('/containers', (req, res) => {
   const { name, image, cpu_limit, memory_limit_bytes, environment } = req.body;
-
+  
   if (!name || !image) {
     return sendError(res, 400, 'Missing required fields: name, image');
   }
@@ -122,7 +122,7 @@ router.post('/containers/:containerId/restart', (req, res) => {
   const container = containers.get(containerId);
   container.status = 'RUNNING'; // Simulated restart
   container.restarted_at = new Date().toISOString();
-
+  
   containers.set(containerId, container);
 
   sendSuccess(res, 200, {

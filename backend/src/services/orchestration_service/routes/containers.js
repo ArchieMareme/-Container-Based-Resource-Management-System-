@@ -25,13 +25,30 @@ const sendError = (res, status, message) => res.status(status).json({ error: mes
  * GET /health
  * Service and infrastructure health check
  */
-router.get('/health', (req, res) => {
-  sendSuccess(res, 200, {
-    status: 'UP',
-    service: 'orchestration_service',
-    store: 'in_memory_mock',
-    timestamp: new Date().toISOString()
-  });
+router.get('/containers/health', (req, res) => {
+  try {
+    // In a real scenario, you'd check dependencies here (e.g., DB connection, Docker daemon status)
+    if (!containers) {
+      throw new Error('In-memory store is unreachable');
+    }
+
+    sendSuccess(res, 200, {
+      message: 'Health check passed',
+      status: 'UP',
+      service: 'orchestration_service',
+      store: 'in_memory_mock',
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    // Return a 503 Service Unavailable status when the health check fails
+    res.status(503).json({
+      message: 'Health check failed',
+      status: 'DOWN',
+      service: 'orchestration_service',
+      error: error.message,
+      timestamp: new Date().toISOString()
+    });
+  }
 });
 
 /**

@@ -6,7 +6,7 @@ const express = require('express');
 
 const metrics = require('../src/services/resource_management_service/metricsClient');
 const store = require('../src/services/resource_management_service/store');
-const resources = require('../../src/services/resource_management_service/routes/resources.js');
+const resources = require('../src/services/resource_management_service/routes/resources.js');
 
 let server;
 let base;

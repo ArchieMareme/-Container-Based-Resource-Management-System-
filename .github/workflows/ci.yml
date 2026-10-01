@@ -1,1 +1,80 @@
+name: CI
 
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: CI=false npm run build
+
+  integration:
+    needs: backend-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Start cAdvisor and Prometheus
+        run: docker compose up -d
+      - name: Wait for cAdvisor
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8080/healthz && exit 0
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Start backend
+        working-directory: backend
+        run: |
+          npm ci
+          printf "PORT=3000\nCADVISOR_URL=http://localhost:8080\nPROMETHEUS_URL=http://localhost:9090\n" > .env
+          nohup node src/server.js > server.log 2>&1 &
+          sleep 5
+      - name: Smoke test endpoints
+        run: |
+          curl -sf http://localhost:3000/health
+          curl -sf http://localhost:3000/resources/health
+          curl -sf -X POST http://localhost:3000/resources/allocations \
+            -H "Content-Type: application/json" \
+            -d '{"pod_name":"cadvisor","cpu_limit_millicores":1000,"memory_limit_mb":1024}'
+          sleep 10
+          curl -sf http://localhost:3000/resources/usage
+      - name: Show server log on failure
+        if: failure()
+        run: cat backend/server.log
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t csi604-backend ./backend

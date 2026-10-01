@@ -57,37 +57,7 @@ app.use((req, res, next) => {
  * GET /health
  * Evaluates connectivity to Prometheus TSDB and cAdvisor target pipeline
  */
-app.get('/health', async (req, res) => {
-  try {
-    const isPrometheusUp = await prometheusClient.checkHealth();
-    if (isPrometheusUp) {
-      return res.status(200).json({
-        status: 'UP',
-        timestamp: new Date().toISOString(),
-        services: {
-          server: 'HEALTHY',
-          prometheus: 'CONNECTED',
-          cadvisor: 'SCRAPING'
-        }
-      });
-    }
 
-    return res.status(503).json({
-      status: 'DEGRADED',
-      timestamp: new Date().toISOString(),
-      services: {
-        server: 'HEALTHY',
-        prometheus: 'UNREACHABLE',
-        cadvisor: 'UNREACHABLE'
-      }
-    });
-  } catch (error) {
-    return res.status(500).json({
-      status: 'DOWN',
-      error: error.message
-    });
-  }
-});
 
 // ------------------------------------------------------------------------------
 // 4. Service Router Mounts
@@ -107,6 +77,9 @@ app.use('/', orchestrationRoutes);
 // ==============================================================================
 // RESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)!!!!!!!!!!
 // ==============================================================================
+app.use(express.json());
+app.use('/resources', require('./services/resource_management_service/routes/resources'));
+
 
 
 

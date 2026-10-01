@@ -4,8 +4,8 @@ const { test, before, after, beforeEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 
+const store = require('../src/services/resource_management_service/store');
 const metrics = require('../src/services/resource_management_service/metricsClient');
-const express = require('express');
 const router = require('../src/services/resource_management_service/routes/resources');
 
 let server;

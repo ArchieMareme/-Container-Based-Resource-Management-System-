@@ -1,4 +1,3 @@
-
 // Zero-dependency tests using Node's built-in test runner (Node 18+).
 // Run with: npm test   (or: node --test)
 const { test, before, after, beforeEach, mock } = require('node:test');

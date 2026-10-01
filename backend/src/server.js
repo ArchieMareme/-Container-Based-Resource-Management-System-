@@ -106,7 +106,8 @@ app.use('/', monitoringRoutes);
 // ==============================================================================
 // RESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)!!!!!!!!!!
 // ==============================================================================
-
+app.use(express.json());
+app.use('/resources', require('./services/resource_management_service/routes/resources'));
 
 
 

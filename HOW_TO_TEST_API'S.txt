@@ -1,7 +1,7 @@
 MONITORING SERVICE API'S(ARCHIE)
 | Protocol | API Endpoint        | Service Action                                  |
 | ------- | -------------------- |------------------------------------------------ |
-| **GET** | `/health`            | Check backend service health status             |
+| **GET** | `/metrics/health`    | Check backend service health status             |
 | **GET** | `/metrics/cpu`       | Fetch container CPU utilization metrics         |
 | **GET** | `/metrics/memory`    | Fetch container memory utilization & OOM alerts |
 | **WS**  | `/ws/metrics/stream` | Open real-time telemetry streaming pipe         |

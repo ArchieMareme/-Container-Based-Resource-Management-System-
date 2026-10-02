@@ -9,7 +9,7 @@
       "volumes": [
         "./prometheus.json:/etc/prometheus/prometheus.yml"
       ],
-      "restart": "always"
+      "restart": "false"
     },
     "cadvisor": {
       "image": "gcr.io/cadvisor/cadvisor:latest",
@@ -28,7 +28,7 @@
       "devices": [
         "/dev/kmsg"
       ],
-      "restart": "always"
+      "restart": "false"
     }
   }
 }

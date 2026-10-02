@@ -1,0 +1,58 @@
+# In Ubuntu/Debian containers
+docker exec -it <container_id_or_name> apt-get update && docker exec -it <container_id_or_name> apt-get install -y stress
+
+# In Alpine containers
+docker exec -it <container_id_or_name> apk add --no-cache stress
+
+
+
+2. Run stress tests for specific resources
+
+    Stress CPU (100% load on 4 cores for 60 seconds):
+    Bash
+
+    docker exec -it <container_id_or_name> stress --cpu 4 --timeout 60s
+
+
+    Stress Memory (Consume 512MB RAM for 60 seconds):
+    Bash
+
+    docker exec -it <container_id_or_name> stress --vm 2 --vm-bytes 256M --timeout 60s  
+
+    Stress Combined CPU & Memory simultaneously:
+    Bash
+
+    docker exec -it <container_id_or_name> stress --cpu 2 --vm 1 --vm-bytes 512M --timeout 120s
+
+Option 2: Inline Commands (No Installation Required)
+
+    Spawns infinite loops that consume 100% of available CPU capacity:
+    Bash
+
+    # Run 4 parallel CPU hogs in the background inside the container
+    docker exec -d <container_id_or_name> sh -c "for i in 1 2 3 4; do yes > /dev/null & done"
+
+    To stop the CPU load:
+    Bash
+
+    docker exec <container_id_or_name> killall yes
+
+2. Overload Memory (RAM)
+
+    Uses tmpfs (RAM memory mount) to instantly allocate RAM inside the container:
+    Bash
+
+    # Allocates 500MB directly in RAM memory
+    docker exec -it <container_id_or_name> sh -c "mkdir -p /tmp/ram && mount -t tmpfs -o size=500M tmpfs /tmp/ram && dd if=/dev/zero of=/tmp/ram/fill bs=1M count=500"
+
+    To clear the allocated RAM:
+    Bash
+
+    docker exec -it <container_id_or_name> rm -rf /tmp/ram/fill
+
+3. Verifying Load in Your StackOnce you initiate the stress test, check your monitoring pipeline:
+    a.Check Container Stats via Docker CLI:Run docker stats <container_name> to view instantaneous CPU and RAM usage in real time.
+    b.Inspect cAdvisor Dashboard:Visit http://localhost:8080/docker/ to watch the cAdvisor metrics graphs spike.
+    c.Query Prometheus PromQL:Run your rate query in Prometheus (http://localhost:9090):    
+    
+    sum(rate(container_cpu_usage_seconds_total{name="<container_name>"}[1m])) by (name) * 100

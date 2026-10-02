@@ -16,7 +16,9 @@
  * Base Endpoint URLs Exposed:
  *   - GET  /metrics/cpu
  *   - GET  /metrics/memory
- *   - GET  /health
+ *   - GET  /metrics/health
+ *   - POST /metrics/cpu
+ *   - POST /metrics/memory
  *
  * ==============================================================================
  */
@@ -120,43 +122,37 @@ router.get('/metrics/cpu', async (req, res) => {
  */
 router.get('/metrics/memory', async (req, res) => {
   try {
-    // Await memory metrics data (usage, limit, OOM flag) retrieved from Prometheus
     const rawMemoryData = await prometheusClient.getMemoryMetrics();
 
-    // Transform raw Prometheus memory data into the expected API contract format
+    // Log raw data in terminal to verify Prometheus returned results
+    console.log('[Debug] Prometheus Raw Memory Output:', rawMemoryData);
+
+    if (!Array.isArray(rawMemoryData) || rawMemoryData.length === 0) {
+      return res.status(200).json({
+        timestamp: new Date().toISOString(),
+        monitored_containers: [],
+        warning: 'No active container memory metrics found in Prometheus'
+      });
+    }
+
     const monitoredContainers = rawMemoryData.map((item) => ({
-      // Assign the target pod/container name
-      pod_name: item.podName,
-      // Assign working-set memory usage in Mebibytes (MiB)
-      memory_usage_mib: item.memoryUsageMiB,
-      // Assign configured memory hard limit in MiB or 'Uncapped'
-      memory_limit_mib: item.memoryLimitMiB,
-      // Assign calculated memory usage percentage against hard limit
-      usage_percentage: item.memoryUsagePercent,
-      // Set boolean flag indicating if an Out-Of-Memory (OOM) event was detected
-      oom_condition_flag: item.oomAlertFlag,
-      // Include ISO timestamp of metric reading
-      timestamp: item.timestamp,
+      pod_name: item.podName || item.container || 'unknown',
+      memory_usage_mib: item.memoryUsageMiB || 0,
+      memory_limit_mib: item.memoryLimitMiB || 'Uncapped',
+      usage_percentage: item.memoryUsagePercent || 0,
+      oom_condition_flag: Boolean(item.oomAlertFlag),
+      timestamp: item.timestamp || new Date().toISOString(),
     }));
 
-    // Send a 200 OK HTTP response with top-level metadata and formatted container metrics
     return res.status(200).json({
-      // Include current UTC ISO 8601 timestamp
       timestamp: new Date().toISOString(),
-      // Attach mapped array of monitored container memory data
       monitored_containers: monitoredContainers,
     });
   } catch (error) {
-    // Log the error message to standard error stream for internal tracking
     console.error('[REST Error] GET /metrics/memory failed:', error.message);
-
-    // Return a 500 Internal Server Error HTTP response
     return res.status(500).json({
-      // Set response success status to false
       success: false,
-      // Provide generic error explanation for API consumers
       error: 'Failed to retrieve live memory metrics from Prometheus',
-      // Supply specific error message from exception
       details: error.message,
     });
   }
@@ -164,7 +160,7 @@ router.get('/metrics/memory', async (req, res) => {
 
 /**
  * ------------------------------------------------------------------------------
- * ENDPOINT 3: GET /health
+ * ENDPOINT 3: GET /metrics/health
  * ------------------------------------------------------------------------------
  * Summary:
  *   Service Health & Connection Verification.
@@ -208,6 +204,79 @@ router.get('/metrics/health', async (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+/**
+ * ------------------------------------------------------------------------------
+ * ENDPOINT 4: POST /metrics/cpu
+ * ------------------------------------------------------------------------------
+ * Summary:
+ *   Ingest CPU metric data from trusted producers.
+ *
+ * Description:
+ *   Accepts, validates, and processes CPU utilization metrics for Kubernetes pods.
+ *   Validates payload structure, performs type coercion on numbers, checks finite values,
+ *   applies baseline threshold evaluations (80%), and assigns default server timestamps.
+ *
+ * Request Body:
+ *   - metrics {Array<Object>}: Array of CPU metric objects.
+ *     - pod_name {string}: Name/identifier of the target pod (required).
+ *     - usage_percentage {number|string}: Current CPU usage percentage (required, numeric).
+ *     - timestamp {string} [optional]: Metric creation timestamp in ISO format.
+ *
+ * Responses:
+ *   - 201 Created: CPU metrics successfully validated and ingested.
+ *   - 400 Bad Request: Invalid or missing payload format, pod_name, or usage_percentage.
+ */
+router.post('/metrics/cpu', (req, res) => {
+  // Extract metrics array from incoming JSON body
+  const metrics = req.body && req.body.metrics;
+
+  // Validate array existence and non-empty status
+  if (!Array.isArray(metrics) || metrics.length === 0) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Provide metrics as an array with pod_name and numeric usage_percentage fields' 
+    });
+  }
+
+  // Execute element-by-element validation supporting number coercion
+  const isValid = metrics.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    if (typeof item.pod_name !== 'string' || item.pod_name.trim() === '') return false;
+
+    // Coerce potential stringified numbers and reject booleans
+    const usage = Number(item.usage_percentage);
+    return typeof item.usage_percentage !== 'boolean' && Number.isFinite(usage);
+  });
+
+  if (!isValid) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Provide metrics as an array with pod_name and numeric usage_percentage fields' 
+    });
+  }
+
+  // Generate fallback server timestamp
+  const timestamp = new Date().toISOString();
+
+  // Return processed CPU metrics with threshold evaluation
+  return res.status(201).json({
+    success: true,
+    timestamp,
+    metrics: metrics.map((item) => {
+      const usage = Number(item.usage_percentage);
+      return {
+        pod_name: item.pod_name,
+        usage_percentage: usage,
+        baseline_threshold: 80.0,
+        exceeds_baseline: usage >= 80.0,
+        timestamp: item.timestamp || timestamp,
+      };
+    }),
+  });
+});
+
+
 
 // Export configured Express router module for mounting in server.js
 module.exports = router;

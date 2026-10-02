@@ -44,6 +44,8 @@ const cadvisorUrl = process.env.CADVISOR_URL || 'http://localhost:8080';
 // Body parsing middleware
 app.use(express.json());
 
+
+
 // Request logger for debugging incoming REST calls
 app.use((req, res, next) => {
   console.log(`[REST] (${req.method}) ${req.url}`);
@@ -64,6 +66,7 @@ app.use((req, res, next) => {
 // ==============================================================================
 // Mount Monitoring Service REST API endpoints (/metrics/cpu, /metrics/memory, etc.)
 app.use('/', monitoringRoutes);
+
 
 // ==============================================================================
 // ORCHESTRATION SERVICE ROUTES (ZILWA)!!!!!!!!!!!!

@@ -16,8 +16,9 @@ Ensure you have the following installed locally before running the backend servi
 * **cURL** or **wscat** / **Browser Developer Tools** (for testing endpoints)
 
 ---
+---🛠️ Step-by-Step Setup Guide
 
-🛠️ Step-by-Step Setup Guide
+-----------------------To Run Docker Files--------------------------
 
 1. **Configure Environment Variables:** Required before starting the server.
 Navigate into the `backend/` directory and create a `.env` file at its root:
@@ -77,7 +78,7 @@ Upon startup, you will see the server banner in your terminal:
 📡 REST API Health Check: http://localhost:3000/health
 📊 REST CPU Metrics:     http://localhost:3000/metrics/cpu
 🧠 REST Memory Metrics:  http://localhost:3000/metrics/memory
-⚡ WebSocket Stream:     ws://localhost:3000/ws/metrics/stream
+⚡ WebSocket Stream:       ws://localhost:3000/ws/metrics/stream
 ===================================================
 
 ```

@@ -53,10 +53,6 @@ app.use((req, res, next) => {
 // ------------------------------------------------------------------------------
 // 3. Infrastructure & Telemetry Health Endpoint
 // ------------------------------------------------------------------------------
-/**
- * GET /health
- * Evaluates connectivity to Prometheus TSDB and cAdvisor target pipeline
- */
 
 
 // ------------------------------------------------------------------------------
@@ -104,7 +100,7 @@ server.listen(port, () => {
   console.log(`🚀 System Server running on port ${port}`);
   console.log(`📡 Prometheus Target URL: ${prometheusUrl}`);
   console.log(`📡 cAdvisor Target URL: ${cadvisorUrl}`);
-  console.log(`📡 REST API Health Check: http://localhost:${port}/health`);
+  console.log(`📡 REST API Health Check: http://localhost:${port}/metrics/health`);
   console.log(`📊 REST CPU Metrics:     http://localhost:${port}/metrics/cpu`);
   console.log(`🧠 REST Memory Metrics:  http://localhost:${port}/metrics/memory`);
   console.log(`⚡ WebSocket Stream:      ws://localhost:${port}/ws/metrics/stream`);

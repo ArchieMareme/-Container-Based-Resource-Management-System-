@@ -21,7 +21,7 @@ function parseAllocationBody(body) {
   return { cpu_limit_millicores, memory_limit_mb };
 }
 
-// ---------------------------------------------------------------- Health
+// ----------------------------------------------------------------- Health
 router.get('/health', (req, res) => {
   res.json({ service: 'resource_management_service', status: 'ok', timestamp: new Date().toISOString() });
 });

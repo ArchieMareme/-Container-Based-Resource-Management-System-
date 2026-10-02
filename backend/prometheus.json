@@ -22,16 +22,7 @@
           ]
         }
       ]
-    },
-     {
-      "job_name": "test case",
-      "static_configs": [
-        {
-          "targets": [
-            "cadvisor:8080"
-          ]
-        }
-      ]
     }
+    
   ]
 }

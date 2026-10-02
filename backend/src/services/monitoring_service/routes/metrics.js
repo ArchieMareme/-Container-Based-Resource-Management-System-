@@ -65,7 +65,7 @@ router.get('/metrics/cpu', async (req, res) => {
     // Map through each raw Prometheus CPU metric object to format it for the API response
     const metrics = rawCpuData.map((item) => {
       // Define the baseline threshold percentage for CPU utilization warning flags
-      const baselineThreshold = 80.0;
+      const baselineThreshold = " ";// to be dynamically calculated based on historical data or configuration in future iterations
 
       // Return a formatted metric item matching the OpenAPI schema contract
       return {
@@ -249,6 +249,7 @@ router.post('/metrics/cpu', (req, res) => {
     return typeof item.usage_percentage !== 'boolean' && Number.isFinite(usage);
   });
 
+  
   if (!isValid) {
     return res.status(400).json({ 
       success: false, 
@@ -267,16 +268,14 @@ router.post('/metrics/cpu', (req, res) => {
       const usage = Number(item.usage_percentage);
       return {
         pod_name: item.pod_name,
-        usage_percentage: usage,
-        baseline_threshold: 80.0,
-        exceeds_baseline: usage >= 80.0,
+      usage_percentage: usage,
+       baseline_threshold: 80.0,  
+       exceeds_baseline: usage >= 80.0,
         timestamp: item.timestamp || timestamp,
       };
     }),
   });
 });
-
-
 
 // Export configured Express router module for mounting in server.js
 module.exports = router;

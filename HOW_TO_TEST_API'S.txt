@@ -40,11 +40,11 @@ npx wscat -c "ws://localhost:3000/ws/metrics/stream?interval_ms=1000"
 Orchestration Service(ZILWA)
 | Protocol | Endpoint                            | Description                                       | Query Parameters                 |
 | -------- | ------------------------------------| --------------------------------------------------| -------------------------------- |
-| **GET**  | `/containers/health`                           | Service and infrastructure health check           | None                             |
+| **GET**  | `/containers/health`                | Service and infrastructure health check           | None                             |
 | **POST** | `/containers`                       | Provision and start a new container instance      | None                             |
-| **DELETE**| `/containers/:containerId`        | Stop and destroy a container, releasing resources | None                             |
-| **POST** | `/containers/:containerId/restart` | Trigger an immediate container restart            | None                             |                            
-| **PATCH**| `/containers/:containerId/resources`| Apply runtime CPU/memory adjustments             | None                             |
+| **DELETE**| `/containers/:containerId`         | Stop and destroy a container, releasing resources | None                             |
+| **POST** | `/containers/:containerId/restart`  | Trigger an immediate container restart            | None                             |                            
+| **PATCH**| `/containers/:containerId/resources`| Apply runtime CPU/memory adjustments              | None                             |
 
 📡 Endpoints & Features
 GET /containers/health

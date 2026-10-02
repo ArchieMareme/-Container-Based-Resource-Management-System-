@@ -6,6 +6,7 @@
  * Author: Archie
  * Description:
  *   Provides HTTP REST endpoints to expose live container CPU metrics, memory metrics,
+ *   resource limits (CPU & RAM caps), combined utilization views,
  *   and service health status. Queries cAdvisor metrics scraped by Prometheus to supply
  *   automated scaling systems and Kubernetes probes with real-time telemetry.
  *
@@ -16,6 +17,8 @@
  * Base Endpoint URLs Exposed:
  *   - GET  /metrics/cpu
  *   - GET  /metrics/memory
+ *   - GET  /metrics/limits
+ *   - GET  /metrics/utilization
  *   - GET  /health
  *
  * ==============================================================================
@@ -164,7 +167,138 @@ router.get('/metrics/memory', async (req, res) => {
 
 /**
  * ------------------------------------------------------------------------------
- * ENDPOINT 3: GET /health
+ * ENDPOINT 3: GET /metrics/limits
+ * ------------------------------------------------------------------------------
+ * Summary:
+ *   Retrieves configured CPU and RAM resource limits (caps) for each container.
+ *
+ * Description:
+ *   Queries Prometheus for container_spec_cpu_quota, container_spec_cpu_period,
+ *   and container_spec_memory_limit_bytes. Computes CPU limits in millicores
+ *   (quota / period * 1000) and memory limits in MiB. Containers without an
+ *   explicit limit are reported as 'Uncapped'.
+ *
+ * Query Parameters:
+ *   @param {string} [pod_name] - (Optional) Target pod/container name filter.
+ *
+ * Responses:
+ *   - 200 OK: JSON payload containing per-container resource limit information.
+ *   - 500 Internal Server Error: Failed execution of PromQL or network issue.
+ */
+router.get('/metrics/limits', async (req, res) => {
+  try {
+    // Extract the optional pod_name query parameter for single-container lookup
+    const podName = req.query.pod_name || null;
+
+    // Fetch configured resource limits from Prometheus via the client
+    const rawLimits = await prometheusClient.getResourceLimits(podName);
+
+    // Transform raw limit data into the API response contract
+    const limits = rawLimits.map((item) => ({
+      // Assign the target pod/container name
+      pod_name: item.podName,
+      // Assigned CPU limit in millicores (null if uncapped)
+      cpu_limit_millicores: item.cpu_limit_millicores,
+      // Assigned memory limit in MiB or 'Uncapped' string
+      memory_limit_mib: item.memory_limit_mib,
+      // ISO timestamp of when this data was collected
+      timestamp: item.timestamp,
+    }));
+
+    // Send a 200 OK response with the limit data
+    return res.status(200).json({
+      // Top-level timestamp for response generation time
+      timestamp: new Date().toISOString(),
+      // Total number of containers with limits data
+      count: limits.length,
+      // Array of per-container resource limits
+      limits: limits,
+    });
+  } catch (error) {
+    // Log error details for debugging
+    console.error('[REST Error] GET /metrics/limits failed:', error.message);
+
+    // Return a 500 Internal Server Error response
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to retrieve resource limits from Prometheus',
+      details: error.message,
+    });
+  }
+});
+
+/**
+ * ------------------------------------------------------------------------------
+ * ENDPOINT 4: GET /metrics/utilization
+ * ------------------------------------------------------------------------------
+ * Summary:
+ *   Returns a unified view of CPU and RAM usage against configured limits,
+ *   including utilization percentages, warning/critical breach flags, and OOM status.
+ *
+ * Description:
+ *   Combines live CPU rate, memory working-set bytes, and spec limits into a single
+ *   response per pod. Calculates utilization percentages and flags containers that
+ *   exceed configurable warning (default 80%) and critical (default 95%) thresholds.
+ *   Designed to feed automated scaling decisions and dashboard alerting.
+ *
+ * Query Parameters:
+ *   @param {number} [warning=80]  - (Optional) Warning threshold percentage.
+ *   @param {number} [critical=95] - (Optional) Critical threshold percentage.
+ *
+ * Responses:
+ *   - 200 OK: JSON payload containing per-container utilization breakdown.
+ *   - 500 Internal Server Error: Failed execution of PromQL or network issue.
+ */
+router.get('/metrics/utilization', async (req, res) => {
+  try {
+    // Parse optional threshold overrides from query parameters
+    const warningThreshold = parseFloat(req.query.warning) || 80;
+    const criticalThreshold = parseFloat(req.query.critical) || 95;
+
+    // Fetch the combined utilization view from the Prometheus client
+    const utilizationData = await prometheusClient.getUtilizationWithLimits(
+      warningThreshold,
+      criticalThreshold
+    );
+
+    // Classify containers by their severity status for the summary
+    const summary = {
+      total: utilizationData.length,
+      ok: utilizationData.filter((c) => c.status === 'ok').length,
+      warning: utilizationData.filter((c) => c.status === 'warning').length,
+      critical: utilizationData.filter((c) => c.status === 'critical').length,
+    };
+
+    // Send a 200 OK response with the utilization breakdown
+    return res.status(200).json({
+      // Top-level ISO timestamp for response generation time
+      timestamp: new Date().toISOString(),
+      // Threshold values used in the evaluation
+      thresholds: {
+        warning: warningThreshold,
+        critical: criticalThreshold,
+      },
+      // High-level container status summary
+      summary: summary,
+      // Per-container utilization details
+      containers: utilizationData,
+    });
+  } catch (error) {
+    // Log error details for debugging
+    console.error('[REST Error] GET /metrics/utilization failed:', error.message);
+
+    // Return a 500 Internal Server Error response
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to retrieve utilization data from Prometheus',
+      details: error.message,
+    });
+  }
+});
+
+/**
+ * ------------------------------------------------------------------------------
+ * ENDPOINT 5: GET /health
  * ------------------------------------------------------------------------------
  * Summary:
  *   Service Health & Connection Verification.

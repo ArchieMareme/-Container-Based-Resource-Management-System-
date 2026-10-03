@@ -1,5 +1,6 @@
-# ====================jkj==========================================================
+# ==============================================================================
 # ENVIRONMENT CONFIGURATION - BACKEND SERVICE
+# Path: backend/.env
 # ==============================================================================
 
 # ------------------------------------------------------------------------------
@@ -17,6 +18,15 @@ CADVISOR_URL=http://localhost:8080
 # Base URL for the Prometheus server to query aggregated time-series metrics.
 PROMETHEUS_URL=http://localhost:9090
 
-PORT=3000
-CADVISOR_URL=http://localhost:8080
-PROMETHEUS_URL=http://localhost:9090
+# ------------------------------------------------------------------------------
+# Resource Management Service
+# ------------------------------------------------------------------------------
+# Base URL the Resource Management Service uses to call the Monitoring Service
+# endpoints (/metrics/health, /metrics/cpu, /metrics/memory).
+# Must use the same port as PORT above.
+MONITORING_URL=http://localhost:3000
+
+# Optional: endpoint on the Orchestration Service that accepts POSTed decisions.
+# Leave commented out until the Orchestration Service provides it. Without it,
+# decisions are still available at GET /resource/decisions for polling.
+# ORCHESTRATION_URL=http://localhost:4000/orchestration/decisions

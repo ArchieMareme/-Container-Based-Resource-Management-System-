@@ -1,0 +1,36 @@
+{
+  "scrapeIntervalSeconds": 15,
+  "ruleA": {
+    "name": "Per-Container Threshold Policy",
+    "enabled": true,
+    "consecutiveBreaches": 3,
+    "cooldownSeconds": 60,
+    "memory": {
+      "scaleUpAbovePercent": 90,
+      "scaleDownBelowPercent": 35,
+      "scaleDownConsecutiveIntervals": 8,
+      "stepMiB": 256,
+      "stepPercent": 20,
+      "minMiB": 128,
+      "maxMiB": 2048,
+      "scaleDownHeadroomPercent": 25
+    },
+    "cpu": {
+      "scaleUpAbovePercent": 90,
+      "stepCores": 0.25,
+      "minCores": 0.25,
+      "maxCores": 4
+    }
+  },
+  "ruleB": {
+    "name": "Host-Wide Aggregate Policy",
+    "enabled": true,
+    "hostMemoryLimitPercent": 98,
+    "consecutiveBreaches": 2,
+    "terminateAfterBreaches": 4,
+    "recoverBelowPercent": 90,
+    "baselineCpuCores": 0.25,
+    "protectedContainers": ["prometheus", "cadvisor", "backend", "dashboard"],
+    "priorities": { "worker-1": 1, "worker-2": 1, "batch-job": 0 }
+  }
+}

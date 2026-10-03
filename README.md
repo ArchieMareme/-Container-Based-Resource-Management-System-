@@ -360,6 +360,10 @@ Built by Group 6 for **CSI604: Advanced Operating Systems**, School of Computer,
 | **Kgosi Philip Zilwa** | Orchestration Service |
 | **Phazha Chakalisa** | Resource Management Service |
 | **Archibald Mareme** | Monitoring Service |
+| **Keletso Joy Ditlhotlhole** | Design and documentation |
+| **Kagiso Mpopang** | Design and documentation |
+ 
+**Lecturer:** Dr Diallo Bassoma
 
 ## Acknowledgements
 

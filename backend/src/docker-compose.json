@@ -1,13 +1,18 @@
 {
+  "version": "3.8",
   "services": {
     "prometheus": {
       "image": "prom/prometheus:latest",
       "container_name": "prometheus",
+      "command": [
+        "--config.file=/etc/prometheus/prometheus.json",
+        "--storage.tsdb.path=/prometheus"
+      ],
       "ports": [
         "9090:9090"
       ],
       "volumes": [
-        "./prometheus.json:/etc/prometheus/prometheus.yml"
+        "./prometheus.json:/etc/prometheus/prometheus.json"
       ],
       "restart": "always"
     },

@@ -363,7 +363,7 @@ Built by Group 6 for **CSI604: Advanced Operating Systems**, School of Computer,
 | **Keletso Joy Ditlhotlhole** | Design and documentation |
 | **Kagiso Mpopang** | Design and documentation |
  
-**Lecturer:** Dr Diallo Bassoma
+
 
 ## Acknowledgements
 

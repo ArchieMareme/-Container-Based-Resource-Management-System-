@@ -1,7 +1,0 @@
-# Ignore an entire folder (always end folder names with a slash)
-node_modules/
-bin/
-
-# Ignore all files ending with a specific extension (e.g., log files)
-*.log
-as

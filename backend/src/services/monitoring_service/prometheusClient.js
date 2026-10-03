@@ -2,16 +2,18 @@
  * prometheusClient.js
  * Monitoring Service - Prometheus API Client Module
  *
- * Primary Telemetry Source:
- * -------------------------
- * Prometheus is a time-series TSDB monitoring engine that periodically scrapes real-time container
- * metrics (CPU usage, memory working set, cAdvisor memory limits, and OOM events) via HTTP pull mechanisms.
+ * Primary Telemetry Sources:
+ * --------------------------
+ * 1. Prometheus — time-series TSDB that scrapes live container CPU usage, memory working set,
+ *    and OOM events via cAdvisor HTTP pull.
+ * 2. Docker Engine — queried directly via dockerode for authoritative container resource limits
+ *    (CPU and RAM caps), eliminating reliance on cAdvisor spec metrics in Prometheus.
  * 
  * Role of this Client Module:
  * ----------------------------
  * This module acts as the data abstraction layer for the Monitoring Service (Archie). It executes PromQL 
- * queries against the Prometheus REST API (`/api/v1/query`), parses vector matrices, handles byte-to-MiB 
- * unit transformations, calculates rates, and normalizes telemetry data for downstream microservices.
+ * queries against the Prometheus REST API (`/api/v1/query`) for live usage data, queries the Docker Engine
+ * directly for resource limits, and normalizes all telemetry for downstream microservices.
  *
  * API Consumers & Serviced Endpoints:
  * -----------------------------------
@@ -27,6 +29,9 @@
 
 // Import Axios HTTP client library to execute HTTP requests against Prometheus REST endpoints
 const axios = require('axios');
+
+// Import Dockerode to query the Docker Engine API directly for container resource limits
+const Docker = require('dockerode');
 
 // Define the PrometheusClient class to handle all telemetric interactions
 class PrometheusClient {
@@ -47,6 +52,9 @@ class PrometheusClient {
         'User-Agent': 'Monitoring-Service-PrometheusClient/1.0',
       },
     });
+
+    // Instantiate a Docker client to query container resource limits directly from the Docker Engine
+    this.docker = new Docker();
   }
 
   /**
@@ -204,6 +212,144 @@ class PrometheusClient {
         oomAlertFlag: oomMap.get(pod) || false,
         // ISO 8601 formatted UTC timestamp from Prometheus reading
         timestamp: new Date(item.value[0] * 1000).toISOString(),
+      };
+    });
+  }
+
+  /**
+   * Retrieves configured CPU and memory resource limits per container directly
+   * from the Docker Engine via `docker inspect`.
+   *
+   * Serves:
+   * - `GET /metrics/limits`
+   *
+   * Source of Truth:
+   * - `HostConfig.NanoCPUs`  — CPU limit in nanocores  → divided by 1e6 for millicores
+   * - `HostConfig.CpuQuota` / `HostConfig.CpuPeriod` — fallback CPU limit calculation
+   * - `HostConfig.Memory`   — RAM limit in bytes      → divided by 1024² for MiB
+   *
+   * @param {string} [podName] - Optional container name filter
+   * @returns {Promise<Array<{podName: string, cpu_limit_millicores: number|null, memory_limit_mib: number|string, timestamp: string}>>}
+   */
+  async getResourceLimits(podName = null) {
+    // List all running containers from Docker Engine
+    const containers = await this.docker.listContainers({ all: false });
+
+    // Inspect each container in parallel to retrieve HostConfig resource limits
+    const inspections = await Promise.all(
+      containers.map((c) => this.docker.getContainer(c.Id).inspect())
+    );
+
+    // Build the normalized limits array from Docker inspect data
+    return inspections
+      .map((info) => {
+        // Extract the container name (Docker prefixes names with '/')
+        const containerName = (info.Name || '').replace(/^\//, '') || info.Id.substring(0, 12);
+
+        // If a specific container name filter was provided, skip non-matching containers
+        if (podName && containerName !== podName) {
+          return null;
+        }
+
+        const hostConfig = info.HostConfig || {};
+
+        // --- CPU Limit ---
+        // Priority 1: NanoCPUs (set when using --cpus flag, e.g. 1.5 CPUs = 1.5e9 NanoCPUs)
+        // Priority 2: CpuQuota / CpuPeriod (set when using --cpu-quota/--cpu-period flags)
+        let cpuLimitMillicores = null;
+        if (hostConfig.NanoCpus && hostConfig.NanoCpus > 0) {
+          // Convert nanocores to millicores: NanoCPUs / 1e6
+          cpuLimitMillicores = parseFloat((hostConfig.NanoCpus / 1e6).toFixed(2));
+        } else if (hostConfig.CpuQuota && hostConfig.CpuPeriod && hostConfig.CpuQuota > 0 && hostConfig.CpuPeriod > 0) {
+          // Fallback: millicores = (quota / period) * 1000
+          cpuLimitMillicores = parseFloat(((hostConfig.CpuQuota / hostConfig.CpuPeriod) * 1000).toFixed(2));
+        }
+
+        // --- Memory Limit ---
+        // HostConfig.Memory is the hard memory limit in bytes; 0 means unlimited
+        const memBytes = hostConfig.Memory || 0;
+        const memLimitMiB = memBytes > 0
+          ? parseFloat((memBytes / (1024 * 1024)).toFixed(2))
+          : 0;
+
+        return {
+          podName: containerName,
+          cpu_limit_millicores: cpuLimitMillicores,
+          memory_limit_mib: memLimitMiB > 0 ? memLimitMiB : 'Uncapped',
+          timestamp: new Date().toISOString(),
+        };
+      })
+      // Remove null entries from the filtered results
+      .filter(Boolean);
+  }
+
+  /**
+   * Combines live CPU and memory usage with configured resource limits to produce
+   * a unified utilization view with breach/warning flags per pod.
+   *
+   * Serves:
+   * - `GET /metrics/utilization`
+   *
+   * @param {number} [warningThreshold=80]   - Utilization % to trigger a warning flag
+   * @param {number} [criticalThreshold=95]  - Utilization % to trigger a critical flag
+   * @returns {Promise<Array>} Array of per-pod utilization objects
+   */
+  async getUtilizationWithLimits(warningThreshold = 80, criticalThreshold = 95) {
+    // Fetch live usage and limits concurrently
+    const [cpuMetrics, memMetrics, limits] = await Promise.all([
+      this.getCpuMetrics(),
+      this.getMemoryMetrics(),
+      this.getResourceLimits(),
+    ]);
+
+    // Index data by pod name for efficient merging
+    const cpuMap = new Map(cpuMetrics.map((m) => [m.podName, m]));
+    const memMap = new Map(memMetrics.map((m) => [m.podName, m]));
+    const limMap = new Map(limits.map((l) => [l.podName, l]));
+
+    // Merge all unique pod names
+    const allPods = new Set([...cpuMap.keys(), ...memMap.keys(), ...limMap.keys()]);
+
+    return Array.from(allPods).map((pod) => {
+      const cpu = cpuMap.get(pod) || {};
+      const mem = memMap.get(pod) || {};
+      const lim = limMap.get(pod) || {};
+
+      // CPU utilization against the configured limit
+      const cpuUsagePercent = cpu.cpuUtilizationPercent ?? null;
+      const cpuLimitMc = lim.cpu_limit_millicores ?? null;
+
+      // Memory utilization against the configured limit
+      const memUsageMiB = mem.memoryUsageMiB ?? null;
+      const memLimitMiB = (typeof lim.memory_limit_mib === 'number') ? lim.memory_limit_mib : null;
+      const memUsagePercent = (memUsageMiB !== null && memLimitMiB !== null && memLimitMiB > 0)
+        ? parseFloat(((memUsageMiB / memLimitMiB) * 100).toFixed(2))
+        : null;
+
+      // Determine severity based on the worst utilization
+      const worstPct = Math.max(cpuUsagePercent ?? 0, memUsagePercent ?? 0);
+      let status = 'ok';
+      if (worstPct >= criticalThreshold) status = 'critical';
+      else if (worstPct >= warningThreshold) status = 'warning';
+
+      return {
+        pod_name: pod,
+        cpu: {
+          usage_percentage: cpuUsagePercent,
+          limit_millicores: cpuLimitMc,
+          exceeds_warning: cpuUsagePercent !== null && cpuUsagePercent >= warningThreshold,
+          exceeds_critical: cpuUsagePercent !== null && cpuUsagePercent >= criticalThreshold,
+        },
+        memory: {
+          usage_mib: memUsageMiB,
+          limit_mib: lim.memory_limit_mib ?? 'Uncapped',
+          usage_percentage: memUsagePercent,
+          oom_flag: mem.oomAlertFlag ?? false,
+          exceeds_warning: memUsagePercent !== null && memUsagePercent >= warningThreshold,
+          exceeds_critical: memUsagePercent !== null && memUsagePercent >= criticalThreshold,
+        },
+        status,
+        timestamp: cpu.timestamp || mem.timestamp || new Date().toISOString(),
       };
     });
   }

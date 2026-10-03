@@ -1,0 +1,40 @@
+# ==============================================================================
+# DOCKER COMPOSE - Container-Based Resource Management System
+# ==============================================================================
+# Converted from backend/src/docker-compose.json
+# Runs Prometheus + cAdvisor for container monitoring.
+#
+# Usage:
+#   docker compose up -d          # Start all services in background
+#   docker compose logs -f        # Stream all logs
+#   docker compose down           # Stop and remove containers
+# ==============================================================================
+
+services:
+  # ============================================================================
+  # Prometheus - Time-Series Metrics Database
+  # ============================================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./backend/src/prometheus.json:/etc/prometheus/prometheus.yml
+    restart: always
+
+  # ============================================================================
+  # cAdvisor - Container Resource Usage Exporter
+  # ============================================================================
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    privileged: true
+    restart: always

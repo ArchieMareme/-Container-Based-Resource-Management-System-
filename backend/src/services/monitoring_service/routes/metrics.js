@@ -298,7 +298,7 @@ router.get('/metrics/utilization', async (req, res) => {
 
 /**
  * ------------------------------------------------------------------------------
- * ENDPOINT 5: GET /health
+ * ENDPOINT 5: GET /metrics/health
  * ------------------------------------------------------------------------------
  * Summary:
  *   Service Health & Connection Verification.
@@ -311,7 +311,7 @@ router.get('/metrics/utilization', async (req, res) => {
  *   - 200 OK: Upstream Prometheus/cAdvisor stack is connected and operational.
  *   - 503 Service Unavailable: Prometheus backend is offline or unreachable.
  */
-router.get('/health', async (req, res) => {
+router.get('/metrics/health', async (req, res) => {
   // Execute health probe query against Prometheus instance
   const isConnected = await prometheusClient.checkHealth();
 

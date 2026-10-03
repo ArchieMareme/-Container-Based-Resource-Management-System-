@@ -52,7 +52,7 @@ class PrometheusClient {
         'User-Agent': 'Monitoring-Service-PrometheusClient/1.0',
       },
     });
-
+    
     // Instantiate a Docker client to query container resource limits directly from the Docker Engine
     this.docker = new Docker();
   }

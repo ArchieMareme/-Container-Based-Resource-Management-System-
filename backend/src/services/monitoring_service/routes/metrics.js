@@ -343,5 +343,5 @@ router.get('/health', async (req, res) => {
   });
 });
 
-// Export configured Express router module for mounting in server.js
+
 module.exports = router;

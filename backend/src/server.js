@@ -27,7 +27,8 @@ const PrometheusClient = require('./services/monitoring_service/prometheusClient
 const monitoringRoutes = require('./services/monitoring_service/routes/metrics');
 const { setupWebSocket } = require('./services/monitoring_service/websocket/stream');
 const resourceRoutes = require('./resourceManagement/resourceRoutes');
-const resourceManager = require('./resourceManagement/resources');
+const resourceManager = require('./resourceManagement/resource');
+const orchestrationRoutes = require('./Orchestration/containers');
 
 // ------------------------------------------------------------------------------
 // 2. Application & Telemetry Client Setup
@@ -65,7 +66,9 @@ app.use('/', monitoringRoutes);
 // ==============================================================================
 // ORCHESTRATION SERVICE ROUTES (ZILWA)
 // ==============================================================================
-// (add orchestration routes here)
+// /containers/health, /containers, /containers/container, /containers/:id,
+// /containers/:id/restart, /containers/:id/resources, /containers/decisions
+orchestrationRoutes && app.use('/', orchestrationRoutes);
 
 // ==============================================================================
 // RESOURCE MANAGEMENT SERVICE ROUTES (CHUCKS)
@@ -92,6 +95,10 @@ server.listen(port, () => {
   console.log(`🧠 REST Memory Metrics:  http://localhost:${port}/metrics/memory`);
   console.log(`⚙️  Resource Policies:    http://localhost:${port}/resource/policies`);
   console.log(`📋 Resource Status:      http://localhost:${port}/resource/status`);
+  console.log(`🐳 Container Health:     http://localhost:${port}/containers/health`);
+  console.log(`📦 Container List:       http://localhost:${port}/containers`);
+  console.log(`🔄 Decision Receiver:    http://localhost:${port}/containers/decisions`);
+  console.log(`📝 Decision Audit Log:   http://localhost:${port}/containers/decisions/audit`);
   console.log(`⚡ WebSocket Stream:      ws://localhost:${port}/ws/metrics/stream`);
   console.log('===================================================');
 

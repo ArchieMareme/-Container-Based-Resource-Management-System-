@@ -14,7 +14,7 @@
       "volumes": [
         "./prometheus.json:/etc/prometheus/prometheus.json"
       ],
-      "restart": "always"
+      "restart": "never"
     },
     "cadvisor": {
       "image": "gcr.io/cadvisor/cadvisor:latest",
@@ -33,7 +33,7 @@
       "devices": [
         "/dev/kmsg"
       ],
-      "restart": "always"
+      "restart": "never"
     }
   }
 }

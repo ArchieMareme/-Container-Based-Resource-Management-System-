@@ -73,7 +73,7 @@ router.get('/metrics/cpu', async (req, res) => {
 
   // Map raw data into output schema
   const metrics = rawCpuData.map((item) => {
-    const baselineThreshold = 80.0;
+    const baselineThreshold = 80.0; //to be later made dynam
     const usage = Number(item.cpuUtilizationPercent || item.usage_percentage || 0);
 
     return {

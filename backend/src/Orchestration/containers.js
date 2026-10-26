@@ -28,7 +28,9 @@ const Docker = require('dockerode');
 const { execute, isFrozen, getAuditLog } = require('./decisionExecutor');
 
 // Initialize Docker Client (Defaults to Unix socket or Windows named pipe)
-const docker = new Docker();
+//const docker = new Docker();
+const docker = new Docker({ socketPath: '/var/run/docker.sock' });
+
 
 // Helper to format responses consistently
 const sendSuccess = (res, status, data) => res.status(status).json(data);
@@ -96,8 +98,12 @@ router.get('/containers', async (req, res) => {
  * Provision and start a new container instance.
  * Blocked when system is in FREEZE state (host memory critical).
  */
+/**
+ * POST /containers/container
+ * Provision and start a new container instance.
+ * Checks local cache first; pulls only if missing.
+ */
 router.post('/containers/container', async (req, res) => {
-  // Freeze guard: block new container creation during host memory crisis
   if (isFrozen()) {
     return sendError(res, 503, 'System frozen: host memory is critical, new container creation is blocked');
   }
@@ -109,7 +115,30 @@ router.post('/containers/container', async (req, res) => {
   }
 
   try {
-    // Convert environment object to array of "KEY=VALUE" strings
+    // 1. Check if the image already exists in the local Docker cache
+    const localImages = await docker.listImages();
+    const targetTag = image.includes(':') ? image : `${image}:latest`;
+    const imageExists = localImages.some(img => 
+      img.RepoTags && img.RepoTags.some(tag => tag === targetTag || tag === image)
+    );
+
+    // 2. Pull only if it's missing locally
+    if (!imageExists) {
+      console.log(`[Orchestration] Image "${image}" not found locally. Pulling from registry...`);
+      await new Promise((resolve, reject) => {
+        docker.pull(image, (err, stream) => {
+          if (err) return reject(err);
+          docker.modem.followProgress(stream, (pullErr, output) => {
+            if (pullErr) return reject(pullErr);
+            resolve(output);
+          });
+        });
+      });
+    } else {
+      console.log(`[Orchestration] Image "${image}" found locally. Skipping pull.`);
+    }
+
+    // 3. Prepare Environment & HostConfig
     const Env = environment 
       ? Object.entries(environment).map(([k, v]) => `${k}=${v}`) 
       : [];
@@ -119,10 +148,10 @@ router.post('/containers/container', async (req, res) => {
       HostConfig.Memory = memory_limit_bytes;
     }
     if (cpu_limit) {
-      // Docker expects NanoCPUs (1 CPU = 10^9 NanoCPUs)
       HostConfig.NanoCPUs = Math.floor(cpu_limit * 1e9);
     }
 
+    // 4. Create and start container
     const container = await docker.createContainer({
       Image: image,
       name: name,
@@ -144,6 +173,7 @@ router.post('/containers/container', async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('[Orchestration Error]', error.message);
     sendError(res, 500, 'Failed to provision container: ' + error.message);
   }
 });

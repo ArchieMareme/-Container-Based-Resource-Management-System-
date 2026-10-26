@@ -1,0 +1,10 @@
+1. **Clone the Repository:** Download project files to your local machine and navigate into the backend directory.
+   ```bash
+   git clone <repository-url>
+   cd CSI604_Project/backend
+
+2. npm install
+
+3.  cd src
+
+    npm run dev or nodemon server.js

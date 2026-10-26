@@ -1,0 +1,11 @@
+#Run Containers
+docker compose -f docker-compose.json up -d
+
+#Check Container status
+docker ps
+
+#Stop and Remove Container
+docker compose -f docker-compose.json down
+
+#Create a container image and stress test command(pwershell command)
+[docker run -d --name ram-stress-test --memory="512m" alpine sh -c "apk add --no-cache stress-ng && stress-ng --vm 1 --vm-bytes 450M --timeout 300s"]

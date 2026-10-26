@@ -209,43 +209,91 @@ router.get('/metrics/limits', async (req, res) => {
  *   - 200 OK: JSON payload containing per-container utilization breakdown.
  *   - 500 Internal Server Error: Failed execution of PromQL or network issue.
  */
+
+const Docker = require('dockerode');
+const docker = new Docker();
+
+/* old version of utilization endpoint that only relied on Prometheus data, now replaced with a more robust Docker + Prometheus merge approach. */
 router.get('/metrics/utilization', async (req, res) => {
   const warningThreshold = parseFloat(req.query.warning) || 80;
   const criticalThreshold = parseFloat(req.query.critical) || 95;
 
-  // Fetch combined utilization data with flat error guard
-  const utilizationData = await prometheusClient.getUtilizationWithLimits(
-    warningThreshold,
-    criticalThreshold
-  ).catch((err) => {
-    console.error('[REST Error] GET /metrics/utilization query failed:', err.message);
-    return null;
-  });
+  try {
+    // 1. Fetch Prometheus metrics (source of truth for telemetry & names)
+    const utilizationData = await prometheusClient.getUtilizationWithLimits(
+      warningThreshold,
+      criticalThreshold
+    ).catch(() => []);
 
-  if (!utilizationData) {
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to retrieve utilization data from Prometheus',
+    const metricsMap = new Map(utilizationData.map((c) => [c.pod_name, c]));
+
+    // 2. Fetch running containers directly from Docker to inspect restart/OOM state
+    const activeContainers = await docker.listContainers({ all: true });
+    const dockerMap = new Map();
+
+    await Promise.all(
+      activeContainers.map(async (c) => {
+        const rawName = (c.Names && c.Names[0]) || c.Id.substring(0, 12);
+        const containerName = rawName.replace(/^\//, '');
+
+        let restartCount = 0;
+        let oomKilled = false;
+
+        try {
+          const containerRef = docker.getContainer(c.Id);
+          const containerInfo = await containerRef.inspect();
+          restartCount = containerInfo.RestartCount || 0;
+          oomKilled = containerInfo.State.OOMKilled || false;
+        } catch (inspectErr) {
+          // ignore inspect errors for dead/missing refs
+        }
+
+        dockerMap.set(containerName, { restart_count: restartCount, oom_killed: oomKilled });
+      })
+    );
+
+    // 3. Union all unique container names from both Prometheus and Docker
+    const allContainerNames = new Set([...metricsMap.keys(), ...dockerMap.keys()]);
+
+    const combinedContainers = Array.from(allContainerNames).map((containerName) => {
+      const baseMetrics = metricsMap.get(containerName) || {
+        pod_name: containerName,
+        cpu_usage_percent: 0.0,
+        memory_usage_mib: 0,
+        memory_limit_mib: 'Uncapped',
+        memory_usage_percent: 0.0,
+        status: 'ok',
+        exceeds_warning: false,
+        exceeds_critical: false,
+        timestamp: new Date().toISOString()
+      };
+
+      const dockerState = dockerMap.get(containerName) || { restart_count: 0, oom_killed: false };
+
+      return {
+        ...baseMetrics,
+        ...dockerState
+      };
     });
+
+    const summary = {
+      total: combinedContainers.length,
+      ok: combinedContainers.filter((c) => c.status === 'ok').length,
+      warning: combinedContainers.filter((c) => c.status === 'warning').length,
+      critical: combinedContainers.filter((c) => c.status === 'critical').length,
+    };
+
+    return res.status(200).json({
+      timestamp: new Date().toISOString(),
+      thresholds: { warning: warningThreshold, critical: criticalThreshold },
+      summary: summary,
+      containers: combinedContainers,
+    });
+
+  } catch (err) {
+    console.error('[REST Error] GET /metrics/utilization failed:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
   }
-
-  // Classify summary counts
-  const summary = {
-    total: utilizationData.length,
-    ok: utilizationData.filter((c) => c.status === 'ok').length,
-    warning: utilizationData.filter((c) => c.status === 'warning').length,
-    critical: utilizationData.filter((c) => c.status === 'critical').length,
-  };
-
-  return res.status(200).json({
-    timestamp: new Date().toISOString(),
-    thresholds: {
-      warning: warningThreshold,
-      critical: criticalThreshold,
-    },
-    summary: summary,
-    containers: utilizationData,
-  });
 });
 
 /**

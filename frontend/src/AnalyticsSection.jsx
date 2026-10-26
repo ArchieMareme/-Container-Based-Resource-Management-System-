@@ -58,7 +58,7 @@ export default function AnalyticsSection() {
       <div className="policy-card">
         <div className="analytics-header">
           <div>
-            <h3 className="policy-title">Section 6: Benchmark & Evaluation Analytics</h3>
+            <h3 className="policy-title">Benchmark & Evaluation Analytics</h3>
             <p className="policy-subtitle">Real-time metrics tracking for stress-ng and sysbench evaluation scenarios</p>
           </div>
           <div className="snapshot-actions">

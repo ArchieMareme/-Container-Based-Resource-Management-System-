@@ -425,18 +425,27 @@ html, body {
 
 .btn-primary {
   display: block;
-  background: #0284c7;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
   color: #fff;
   border: none;
-  padding: 0.6rem 1.25rem;
-  border-radius: 6px;
+  padding: 0.65rem 1.5rem;
+  border-radius: 50px;
   font-weight: 600;
+  font-size: 0.95rem;
   cursor: pointer;
-  margin:0 auto;
+  margin: 0 auto;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+  transition: all 0.2s ease-in-out;
 }
 
 .btn-primary:hover {
-  background: #0369a1;
+  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.6);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: translateY(0);
 }
 
 .btn-secondary {

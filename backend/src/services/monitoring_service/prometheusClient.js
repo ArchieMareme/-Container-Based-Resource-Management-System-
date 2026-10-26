@@ -54,6 +54,34 @@ class PrometheusClient {
    * @param {string|null} podName - Optional filter for container/pod name.
    * @returns {Promise} Formatted CPU metrics.
    */
+
+async getCpuMetrics(podName = null) {
+    // Fallback query selector to handle cAdvisor label variations (name vs container_label_name)
+    let query = 'sum(rate(container_cpu_usage_seconds_total{image!=""}[1m])) by (name, container_label_name, id) * 100';
+    if (podName) {
+      query = `sum(rate(container_cpu_usage_seconds_total{image!="",name=~".*${podName}.*"}[1m])) by (name, container_label_name, id) * 100`;
+    }
+
+    const results = await this.queryPromQL(query);
+    const timestamp = new Date().toISOString();
+
+    return results.map((res) => {
+      const containerName = res.metric.name || res.metric.container_label_name || res.metric.id?.split('/').pop() || 'unknown';
+      const usagePercent = parseFloat(res.value[1]) || 0.0;
+
+      return {
+        podName: containerName,
+        pod_name: containerName,
+        cpuUtilizationPercent: Math.round(usagePercent * 100) / 100,
+        usage_percentage: Math.round(usagePercent * 100) / 100,
+        timestamp,
+      };
+    });
+  }
+
+
+
+  /*
   async getCpuMetrics(podName = null) {
     let query = 'sum(rate(container_cpu_usage_seconds_total{name!=""}[1m])) by (name) * 100';
     if (podName) {
@@ -85,7 +113,72 @@ class PrometheusClient {
    * 
    * @returns {Promise} Formatted memory metrics with OOM alert flags.
    */
+
+
   async getMemoryMetrics() {
+    const usageQuery = 'container_memory_working_set_bytes{image!=""}';
+    const limitQuery = 'container_spec_memory_limit_bytes{image!=""}';
+    const oomQuery = 'changes(container_oom_events_total{image!=""}[5m]) > 0';
+
+    const [usageRes, limitRes, oomRes] = await Promise.all([
+      this.queryPromQL(usageQuery),
+      this.queryPromQL(limitQuery),
+      this.queryPromQL(oomQuery),
+    ]);
+
+    const timestamp = new Date().toISOString();
+    const limitMap = new Map();
+    const oomSet = new Set();
+
+    limitRes.forEach((item) => {
+      const name = item.metric.name || item.metric.container_label_name || item.metric.id?.split('/').pop();
+      const limitBytes = parseFloat(item.value[1]) || 0;
+      if (name && limitBytes < 1e15) {
+        limitMap.set(name, limitBytes);
+      }
+    });
+
+    oomRes.forEach((item) => {
+      const name = item.metric.name || item.metric.container_label_name;
+      if (name) oomSet.add(name);
+    });
+
+    const fallbackHostMemoryBytes = 8 * 1024 * 1024 * 1024; 
+
+    return usageRes.map((item) => {
+      const name = item.metric.name || item.metric.container_label_name || item.metric.id?.split('/').pop() || 'unknown';
+      const usageBytes = parseFloat(item.value[1]) || 0;
+      const limitBytes = limitMap.get(name) || 0;
+
+      const usageMiB = Math.round((usageBytes / (1024 * 1024)) * 100) / 100;
+      let limitMiB;
+      let usagePercent;
+
+      if (limitBytes > 0) {
+        limitMiB = Math.round((limitBytes / (1024 * 1024)) * 100) / 100;
+        usagePercent = Math.round((usageMiB / limitMiB) * 10000) / 100;
+      } else {
+        limitMiB = 'Uncapped';
+        usagePercent = Math.round((usageBytes / fallbackHostMemoryBytes) * 10000) / 100;
+      }
+
+      return {
+        podName: name,
+        pod_name: name,
+        memoryUsageMiB: usageMiB,
+        memory_usage_mib: usageMiB,
+        memoryLimitMiB: limitMiB,
+        memory_limit_mib: limitMiB,
+        memoryUsagePercent: Math.min(usagePercent, 100),
+        usage_percentage: Math.min(usagePercent, 100),
+        oomAlertFlag: oomSet.has(name),
+        oom_condition_flag: oomSet.has(name),
+        timestamp,
+      };
+    });
+  }
+  /*Old
+async getMemoryMetrics() {
     const usageQuery = 'container_memory_working_set_bytes{name!=""}';
     const limitQuery = 'container_spec_memory_limit_bytes{name!=""}';
     const oomQuery = 'changes(container_oom_events_total{name!=""}[5m]) > 0';
@@ -103,12 +196,18 @@ class PrometheusClient {
     limitRes.forEach((item) => {
       const name = item.metric.name;
       const limitBytes = parseFloat(item.value[1]) || 0;
-      if (name) limitMap.set(name, limitBytes);
+      // Filter out absurdly high cgroup v2 / uncapped default values (> 1000 TiB)
+      if (name && limitBytes < 1e15) {
+        limitMap.set(name, limitBytes);
+      }
     });
 
     oomRes.forEach((item) => {
       if (item.metric.name) oomSet.add(item.metric.name);
     });
+
+    // Estimate host total memory fallback (e.g., 8GiB standard or machine total)
+    const fallbackHostMemoryBytes = 8 * 1024 * 1024 * 1024; 
 
     return usageRes.map((item) => {
       const name = item.metric.name || 'unknown';
@@ -116,13 +215,18 @@ class PrometheusClient {
       const limitBytes = limitMap.get(name) || 0;
 
       const usageMiB = Math.round((usageBytes / (1024 * 1024)) * 100) / 100;
-      const limitMiB = limitBytes > 0 
-        ? Math.round((limitBytes / (1024 * 1024)) * 100) / 100 
-        : 'Uncapped';
+      
+      let limitMiB;
+      let usagePercent;
 
-      const usagePercent = typeof limitMiB === 'number' && limitMiB > 0
-        ? Math.round((usageMiB / limitMiB) * 10000) / 100
-        : 0;
+      if (limitBytes > 0) {
+        limitMiB = Math.round((limitBytes / (1024 * 1024)) * 100) / 100;
+        usagePercent = Math.round((usageMiB / limitMiB) * 10000) / 100;
+      } else {
+        limitMiB = 'Uncapped';
+        // Fallback calculation against an 8GB baseline so the graph renders active percentages for uncapped containers
+        usagePercent = Math.round((usageBytes / fallbackHostMemoryBytes) * 10000) / 100;
+      }
 
       return {
         podName: name,
@@ -131,8 +235,8 @@ class PrometheusClient {
         memory_usage_mib: usageMiB,
         memoryLimitMiB: limitMiB,
         memory_limit_mib: limitMiB,
-        memoryUsagePercent: usagePercent,
-        usage_percentage: usagePercent,
+        memoryUsagePercent: Math.min(usagePercent, 100), // Cap at 100% max for UI graphing
+        usage_percentage: Math.min(usagePercent, 100),
         oomAlertFlag: oomSet.has(name),
         oom_condition_flag: oomSet.has(name),
         timestamp,

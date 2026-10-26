@@ -1,0 +1,8 @@
+Run Containers
+docker compose -f docker-compose.json up -d
+
+check Container status
+docker ps
+
+Stop and Remove Container
+docker compose -f docker-compose.json down

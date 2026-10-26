@@ -14,6 +14,8 @@
 
 const http = require('http');
 const express = require('express');
+const cors = require('cors');
+
 
 // Load environment variables from .env file
 require('dotenv').config();
@@ -33,6 +35,7 @@ const orchestrationRoutes = require('./Orchestration/containers');
 // ------------------------------------------------------------------------------
 // 2. Application & Telemetry Client Setup
 // ------------------------------------------------------------------------------
+
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -45,6 +48,7 @@ const cadvisorUrl = process.env.CADVISOR_URL || 'http://localhost:8080';
 
 // Body parsing middleware
 app.use(express.json());
+app.use(cors());
 
 // Request logger for debugging incoming REST calls
 app.use((req, res, next) => {

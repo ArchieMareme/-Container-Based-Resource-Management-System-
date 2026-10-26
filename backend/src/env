@@ -25,6 +25,8 @@ PROMETHEUS_URL=http://localhost:9090
 # endpoints (/metrics/health, /metrics/cpu, /metrics/memory).
 # Must use the same port as PORT above.
 MONITORING_URL=http://localhost:3000
+# Interval in seconds for Resource Management to fetch telemetry from Monitoring (min: 1s)
+SCRAPE_INTERVAL_SECONDS=1
 
 # Optional: endpoint on the Orchestration Service that accepts POSTed decisions.
 # Leave commented out until the Orchestration Service provides it. Without it,

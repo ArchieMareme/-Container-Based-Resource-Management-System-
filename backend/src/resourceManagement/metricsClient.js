@@ -9,8 +9,8 @@
 const BASE = () => process.env.MONITORING_URL || `http://localhost:${process.env.PORT || 3000}`;
 
 async function get(path) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 5000);
+  const timeoutMs = Number(process.env.METRICS_TIMEOUT_MS) || 2500;
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(`${BASE()}${path}`, { signal: ctrl.signal });
     const body = await res.json().catch(() => ({}));

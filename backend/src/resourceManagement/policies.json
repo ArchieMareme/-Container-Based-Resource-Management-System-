@@ -1,5 +1,5 @@
 {
-  "scrapeIntervalSeconds": 15,
+  "scrapeIntervalSeconds": 1,
   "ruleA": {
     "name": "Per-Container Threshold Policy",
     "enabled": true,

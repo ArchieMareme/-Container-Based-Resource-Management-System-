@@ -79,7 +79,7 @@ flowchart LR
 
 ### Control loop
 
-Every scrape interval (15 seconds by default), the Resource Management Service runs this cycle:
+Every scrape interval (1 second by default), the Resource Management Service runs this cycle:
 
 ```mermaid
 sequenceDiagram
@@ -143,7 +143,7 @@ Containers listed in `protectedContainers` are never throttled or terminated. Ru
 
 ```json
 {
-  "scrapeIntervalSeconds": 15,
+  "scrapeIntervalSeconds": 1,
   "ruleA": {
     "enabled": true,
     "consecutiveBreaches": 3,
@@ -217,7 +217,7 @@ npx nodemon src/server.js
 You should see a startup banner followed by:
 
 ```
-[RM] Resource manager started, interval 15s
+[RM] Resource manager started, interval 1s
 ```
 
 ### 5. Verify it works

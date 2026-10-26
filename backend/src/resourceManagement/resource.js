@@ -34,14 +34,18 @@ async function push(decision) {
   }
 }
 
+let isTicking = false;
+
 async function tick() {
+  if (isTicking) return; // Prevent concurrent/overlapping cycles on low intervals
+  isTicking = true;
   lastCycle = new Date().toISOString();
-  monitoringUp = await getHealth();
-  if (!monitoringUp) {
-    console.warn('[RM] Monitoring service degraded, skipping cycle');
-    return;
-  }
   try {
+    monitoringUp = await getHealth();
+    if (!monitoringUp) {
+      console.warn('[RM] Monitoring service degraded, skipping cycle');
+      return;
+    }
     const [cpu, mem] = await Promise.all([getCpu(), getMemory()]);
     for (const action of evaluate(cpu, mem)) {
       const decision = { id: ++seq, at: new Date().toISOString(), ...action };
@@ -52,12 +56,21 @@ async function tick() {
     }
   } catch (e) {
     console.error('[RM] cycle error:', e.message);
+  } finally {
+    isTicking = false;
   }
+}
+
+function getIntervalSeconds() {
+  const envVal = Number(process.env.SCRAPE_INTERVAL_SECONDS || process.env.RM_SCRAPE_INTERVAL_SECONDS);
+  if (Number.isFinite(envVal) && envVal > 0) return envVal;
+  const storeVal = Number(store.get().scrapeIntervalSeconds);
+  return Number.isFinite(storeVal) && storeVal > 0 ? storeVal : 1;
 }
 
 function start() {
   if (timer) return;
-  const secs = store.get().scrapeIntervalSeconds;
+  const secs = getIntervalSeconds();
   timer = setInterval(tick, secs * 1000);
   console.log(`[RM] Resource manager started, interval ${secs}s`);
   tick();
@@ -68,18 +81,24 @@ function stop() {
   timer = null;
 }
 
+function restart() {
+  stop();
+  start();
+}
+
 // Decisions newer than a given id, oldest first, so the orchestrator can poll
 const getDecisions = (since = 0) => decisions.filter((d) => d.id > since).reverse();
 
 const getStatus = () => ({
   running: Boolean(timer),
+  intervalSeconds: getIntervalSeconds(),
   lastCycle,
   monitoringUp,
   ...getState(),
   recentDecisions: decisions.slice(0, 20),
 });
 
-module.exports = { start, stop, getStatus, getDecisions };
+module.exports = { start, stop, restart, getStatus, getDecisions };
 
 // Allow standalone run: node src/resourceManagement/resource.js
 if (require.main === module) {

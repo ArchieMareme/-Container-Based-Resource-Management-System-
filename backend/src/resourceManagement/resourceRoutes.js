@@ -8,7 +8,7 @@
  */
 const express = require('express');
 const store = require('./policyStore');
-const { getStatus, getDecisions } = require('./resource');
+const { getStatus, getDecisions, restart } = require('./resource');
 
 const router = express.Router();
 
@@ -18,7 +18,9 @@ router.get('/resource/policies', (req, res) => {
 
 router.put('/resource/policies', (req, res) => {
   try {
-    res.status(200).json({ success: true, policies: store.save(req.body) });
+    const saved = store.save(req.body);
+    restart();
+    res.status(200).json({ success: true, policies: saved });
   } catch (e) {
     res.status(400).json({ success: false, error: e.message, details: e.details || [] });
   }
